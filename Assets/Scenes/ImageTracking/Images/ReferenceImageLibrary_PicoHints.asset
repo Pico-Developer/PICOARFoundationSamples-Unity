@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1eb0bdb37d84129b305c5851ae9ea98, type: 3}
+  m_Name: ReferenceImageLibrary_PicoHints
+  m_EditorClassIdentifier: ByteDance.PICO.XR::ByteDance.PICO.XR.PXR_ImageTrackingLibraryHints
+  m_ReferenceLibrary: {fileID: 11400000, guid: c86e375d7e7430442a1104e88fa21f21, type: 2}
+  m_Images:
+  - m_ImageName: Rafflesia
+    m_ImageGuid: f0340be5-710e-49ff-bc70-45f1315b9202
+    m_OptimizeForStaticImage: 0
+  - m_ImageName: Logo
+    m_ImageGuid: 2c29eeed-d95c-4111-b724-80f9ff10ce86
+    m_OptimizeForStaticImage: 0
+  - m_ImageName: QRCode
+    m_ImageGuid: aae75228-1973-4dc0-b7a2-53d1566ee402
+    m_OptimizeForStaticImage: 0
+  - m_ImageName: one
+    m_ImageGuid: a05326d8-4ac2-42c0-81c1-7a91ef656c47
+    m_OptimizeForStaticImage: 1
+  - m_ImageName: two
+    m_ImageGuid: 7bdf311f-e9be-4ef7-825d-69da66e71612
+    m_OptimizeForStaticImage: 0

@@ -1,5 +1,9 @@
 ﻿using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.XR;
 using System.Collections;
+using System.Collections.Generic;
 
 // This is in fact just the Water script from Pro Standard Assets,
 // just with refraction stuff removed.
@@ -16,7 +20,17 @@ public class MirrorReflection2 : MonoBehaviour
     private Hashtable m_ReflectionCameras = new Hashtable(); // Camera -> Camera table
 
     private RenderTexture m_ReflectionTexture = null;
+    private RenderTexture m_ReflectionTextureLeft = null;
+    private RenderTexture m_ReflectionTextureRight = null;
     private int m_OldReflectionTextureSize = 0;
+
+    private sealed class StereoCameras
+    {
+        public Camera left;
+        public Camera right;
+    }
+
+    private readonly Dictionary<Camera, StereoCameras> m_StereoCameras = new();
 
     private static bool s_InsideRendering = false;
 
@@ -26,11 +40,26 @@ public class MirrorReflection2 : MonoBehaviour
     // camera will just work!
     public void OnWillRenderObject()
     {
+        if (GraphicsSettings.currentRenderPipeline != null)
+            return;
+
+        RenderMirror(Camera.current);
+    }
+
+    void LateUpdate()
+    {
+        if (GraphicsSettings.currentRenderPipeline == null)
+            return;
+
+        RenderMirror(Camera.main);
+    }
+
+    void RenderMirror(Camera cam)
+    {
         var rend = GetComponent<Renderer>();
         if (!enabled || !rend || !rend.sharedMaterial || !rend.enabled)
             return;
 
-        Camera cam = Camera.current;
         if (!cam)
             return;
 
@@ -45,6 +74,14 @@ public class MirrorReflection2 : MonoBehaviour
         // find out the reflection plane: position and normal in world space
         Vector3 pos = transform.position;
         Vector3 normal = transform.up;
+
+        if (cam.stereoEnabled
+            && XRSettings.stereoRenderingMode == XRSettings.StereoRenderingMode.MultiPass)
+        {
+            RenderStereoMirror(cam, rend, pos, normal);
+            s_InsideRendering = false;
+            return;
+        }
 
         // Optionally disable pixel lights for reflection
         int oldPixelLightCount = QualitySettings.pixelLightCount;
@@ -108,6 +145,28 @@ public class MirrorReflection2 : MonoBehaviour
         // foreach (DictionaryEntry kvp in m_ReflectionCameras)
         //     DestroyImmediate(((Camera)kvp.Value).gameObject);
         m_ReflectionCameras.Clear();
+
+        if (m_ReflectionTextureLeft)
+        {
+            DestroyImmediate(m_ReflectionTextureLeft);
+            m_ReflectionTextureLeft = null;
+        }
+
+        if (m_ReflectionTextureRight)
+        {
+            DestroyImmediate(m_ReflectionTextureRight);
+            m_ReflectionTextureRight = null;
+        }
+
+        foreach (var pair in m_StereoCameras.Values)
+        {
+            if (pair.left)
+                DestroyImmediate(pair.left.gameObject);
+            if (pair.right)
+                DestroyImmediate(pair.right.gameObject);
+        }
+
+        m_StereoCameras.Clear();
     }
 
 
@@ -144,6 +203,115 @@ public class MirrorReflection2 : MonoBehaviour
     }
 
     // On-demand create any objects we need
+    private void RenderStereoMirror(Camera cam, Renderer rend, Vector3 pos, Vector3 normal)
+    {
+        CreateStereoMirrorObjects(cam, out var leftCamera, out var rightCamera);
+
+        float d = -Vector3.Dot(normal, pos) - m_ClipPlaneOffset;
+        var reflectionPlane = new Vector4(normal.x, normal.y, normal.z, d);
+
+        RenderEye(cam, Camera.StereoscopicEye.Left, leftCamera, m_ReflectionTextureLeft, reflectionPlane);
+        RenderEye(cam, Camera.StereoscopicEye.Right, rightCamera, m_ReflectionTextureRight, reflectionPlane);
+
+        foreach (var material in rend.sharedMaterials)
+        {
+            if (material == null)
+                continue;
+
+            if (material.HasProperty("_ReflectionTexLeft"))
+                material.SetTexture("_ReflectionTexLeft", m_ReflectionTextureLeft);
+            if (material.HasProperty("_ReflectionTexRight"))
+                material.SetTexture("_ReflectionTexRight", m_ReflectionTextureRight);
+            if (material.HasProperty("_ReflectionTex"))
+                material.SetTexture("_ReflectionTex", m_ReflectionTextureLeft);
+        }
+    }
+
+    private void CreateStereoMirrorObjects(Camera currentCamera, out Camera leftCamera, out Camera rightCamera)
+    {
+        if (!m_ReflectionTextureLeft
+            || !m_ReflectionTextureRight
+            || m_OldReflectionTextureSize != m_TextureSize)
+        {
+            if (m_ReflectionTextureLeft)
+                DestroyImmediate(m_ReflectionTextureLeft);
+            if (m_ReflectionTextureRight)
+                DestroyImmediate(m_ReflectionTextureRight);
+
+            m_ReflectionTextureLeft = new RenderTexture(m_TextureSize, m_TextureSize, 16)
+            {
+                name = "__MirrorReflectionLeft" + GetEntityId(),
+                isPowerOfTwo = true,
+                hideFlags = HideFlags.DontSave
+            };
+            m_ReflectionTextureRight = new RenderTexture(m_TextureSize, m_TextureSize, 16)
+            {
+                name = "__MirrorReflectionRight" + GetEntityId(),
+                isPowerOfTwo = true,
+                hideFlags = HideFlags.DontSave
+            };
+            m_OldReflectionTextureSize = m_TextureSize;
+        }
+
+        if (!m_StereoCameras.TryGetValue(currentCamera, out var pair))
+        {
+            pair = new StereoCameras
+            {
+                left = CreateStereoCamera("Left", currentCamera),
+                right = CreateStereoCamera("Right", currentCamera)
+            };
+            m_StereoCameras[currentCamera] = pair;
+        }
+
+        leftCamera = pair.left;
+        rightCamera = pair.right;
+    }
+
+    private Camera CreateStereoCamera(string eye, Camera source)
+    {
+        var go = new GameObject(
+            $"Mirror Refl Camera {eye} id{GetEntityId()} for {source.GetEntityId()}",
+            typeof(Camera));
+        var reflectionCamera = go.GetComponent<Camera>();
+        reflectionCamera.enabled = false;
+        reflectionCamera.allowHDR = false;
+        reflectionCamera.stereoTargetEye = StereoTargetEyeMask.None;
+        reflectionCamera.clearFlags = source.clearFlags;
+        reflectionCamera.backgroundColor = source.backgroundColor;
+        reflectionCamera.useOcclusionCulling = source.useOcclusionCulling;
+
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset
+            && !go.GetComponent<UniversalAdditionalCameraData>())
+        {
+            go.AddComponent<UniversalAdditionalCameraData>();
+        }
+
+        go.hideFlags = HideFlags.HideAndDontSave;
+        return reflectionCamera;
+    }
+
+    private void RenderEye(
+        Camera source,
+        Camera.StereoscopicEye eye,
+        Camera reflectionCamera,
+        RenderTexture target,
+        Vector4 reflectionPlane)
+    {
+        Matrix4x4 reflection = Matrix4x4.zero;
+        CalculateReflectionMatrix(ref reflection, reflectionPlane);
+
+        reflectionCamera.worldToCameraMatrix = source.GetStereoViewMatrix(eye) * reflection;
+        reflectionCamera.projectionMatrix = source.GetStereoProjectionMatrix(eye);
+        reflectionCamera.cullingMask = ~(1 << 4) & m_ReflectLayers.value;
+        reflectionCamera.targetTexture = target;
+
+        GL.invertCulling = true;
+        reflectionCamera.Render();
+        GL.invertCulling = false;
+
+        reflectionCamera.targetTexture = null;
+    }
+
     private void CreateMirrorObjects(Camera currentCamera, out Camera reflectionCamera)
     {
         reflectionCamera = null;
@@ -154,7 +322,7 @@ public class MirrorReflection2 : MonoBehaviour
             if (m_ReflectionTexture)
                 DestroyImmediate(m_ReflectionTexture);
             m_ReflectionTexture = new RenderTexture(m_TextureSize, m_TextureSize, 16);
-            m_ReflectionTexture.name = "__MirrorReflection" + GetInstanceID();
+            m_ReflectionTexture.name = "__MirrorReflection" + GetEntityId();
             m_ReflectionTexture.isPowerOfTwo = true;
             m_ReflectionTexture.hideFlags = HideFlags.DontSave;
             m_OldReflectionTextureSize = m_TextureSize;
@@ -164,12 +332,17 @@ public class MirrorReflection2 : MonoBehaviour
         reflectionCamera = m_ReflectionCameras[currentCamera] as Camera;
         if (!reflectionCamera) // catch both not-in-dictionary and in-dictionary-but-deleted-GO
         {
-            GameObject go = new GameObject("Mirror Refl Camera id" + GetInstanceID() + " for " + currentCamera.GetInstanceID(), typeof(Camera), typeof(Skybox));
+            GameObject go = new GameObject("Mirror Refl Camera id" + GetEntityId() + " for " + currentCamera.GetEntityId(), typeof(Camera), typeof(Skybox));
             reflectionCamera = go.GetComponent<Camera>();
             reflectionCamera.enabled = false;
+            reflectionCamera.allowHDR = false;
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset
+                && !go.GetComponent<UniversalAdditionalCameraData>())
+            {
+                go.AddComponent<UniversalAdditionalCameraData>();
+            }
             reflectionCamera.transform.position = transform.position;
             reflectionCamera.transform.rotation = transform.rotation;
-            reflectionCamera.gameObject.AddComponent<FlareLayer>();
             go.hideFlags = HideFlags.HideAndDontSave;
             m_ReflectionCameras[currentCamera] = reflectionCamera;
         }

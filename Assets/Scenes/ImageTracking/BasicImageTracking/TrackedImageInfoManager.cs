@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using ImageTrackingSmoothing;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.ARSubsystems;
@@ -32,6 +33,14 @@ namespace UnityEngine.XR.ARFoundation.Samples
         [Tooltip("If an image is detected but no source texture can be found, this texture is used instead.")]
         Texture2D m_DefaultTexture;
 
+        [SerializeField]
+        [Tooltip("Optional optimization owner. When it has a binding for a tracked image, the hidden source visual is not refreshed.")]
+        TrackedImagePoseOptimizationBootstrap m_OptimizationBootstrap;
+
+        static readonly int s_BaseMap = Shader.PropertyToID("_BaseMap");
+        static readonly int s_MainTex = Shader.PropertyToID("_MainTex");
+        MaterialPropertyBlock m_PropertyBlock;
+
         /// <summary>
         /// If an image is detected but no source texture can be found,
         /// this texture is used instead.
@@ -47,35 +56,68 @@ namespace UnityEngine.XR.ARFoundation.Samples
         void Awake()
         {
             m_TrackedImageManager = GetComponent<ARTrackedImageManager>();
+            if (m_OptimizationBootstrap == null)
+            {
+                m_OptimizationBootstrap =
+                    FindAnyObjectByType<TrackedImagePoseOptimizationBootstrap>();
+            }
         }
 
         void OnEnable()
         {
-            m_TrackedImageManager.trackedImagesChanged += OnTrackedImagesChanged;
+            m_TrackedImageManager.trackablesChanged.AddListener(OnTrackedImagesChanged);
         }
 
         void OnDisable()
         {
-            m_TrackedImageManager.trackedImagesChanged -= OnTrackedImagesChanged;
+            m_TrackedImageManager.trackablesChanged.RemoveListener(OnTrackedImagesChanged);
         }
 
         void UpdateInfo(ARTrackedImage trackedImage)
         {
-            // Set canvas camera
+            // The optimized content root owns the visible image. Do not spend
+            // CPU or allocate materials for the hidden source visual.
+            if (m_OptimizationBootstrap != null
+                && m_OptimizationBootstrap.isActiveAndEnabled
+                && m_OptimizationBootstrap.TryGetBinding(
+                    trackedImage.trackableId,
+                    out _,
+                    out _))
+            {
+                return;
+            }
+
+            // Set canvas camera. The world space camera is optional in this sample.
             var canvas = trackedImage.GetComponentInChildren<Canvas>();
-            canvas.worldCamera = worldSpaceCanvasCamera;
+            if (canvas != null && worldSpaceCanvasCamera != null)
+            {
+                canvas.worldCamera = worldSpaceCanvasCamera;
+            }
 
             // Update information about the tracked image
-            var text = canvas.GetComponentInChildren<Text>();
-            text.text = string.Format(
-                "{0}\ntrackingState: {1}\nGUID: {2}\nReference size: {3} cm\nDetected size: {4} cm",
-                trackedImage.referenceImage.name,
-                trackedImage.trackingState,
-                trackedImage.referenceImage.guid,
-                trackedImage.referenceImage.size * 100f,
-                trackedImage.size * 100f);
+            var text = canvas != null ? canvas.GetComponentInChildren<Text>() : null;
+            if (text != null)
+            {
+                text.text = string.Format(
+                    "{0}\ntrackingState: {1}\nGUID: {2}\nReference size: {3} cm\nDetected size: {4} cm",
+                    trackedImage.referenceImage.name,
+                    trackedImage.trackingState,
+                    trackedImage.referenceImage.guid,
+                    trackedImage.referenceImage.size * 100f,
+                    trackedImage.size * 100f);
+            }
+
+            if (trackedImage.transform.childCount == 0)
+            {
+                return;
+            }
 
             var planeParentGo = trackedImage.transform.GetChild(0).gameObject;
+            if (planeParentGo.transform.childCount == 0)
+            {
+                return;
+            }
+
             var planeGo = planeParentGo.transform.GetChild(0).gameObject;
 
             // Disable the visual plane if it is not being tracked
@@ -86,9 +128,23 @@ namespace UnityEngine.XR.ARFoundation.Samples
                 // The image extents is only valid when the image is being tracked
                 trackedImage.transform.localScale = new Vector3(trackedImage.size.x, 1f, trackedImage.size.y);
 
-                // Set the texture
-                var material = planeGo.GetComponentInChildren<MeshRenderer>().material;
-                material.mainTexture = (trackedImage.referenceImage.texture == null) ? defaultTexture : trackedImage.referenceImage.texture;
+                // Set the texture without instantiating a material per image.
+                var renderer = planeGo.GetComponentInChildren<MeshRenderer>();
+                if (renderer != null)
+                {
+                    Texture texture = trackedImage.referenceImage.texture == null
+                        ? defaultTexture
+                        : trackedImage.referenceImage.texture;
+                    if (m_PropertyBlock == null)
+                    {
+                        m_PropertyBlock = new MaterialPropertyBlock();
+                    }
+
+                    renderer.GetPropertyBlock(m_PropertyBlock);
+                    m_PropertyBlock.SetTexture(s_BaseMap, texture);
+                    m_PropertyBlock.SetTexture(s_MainTex, texture);
+                    renderer.SetPropertyBlock(m_PropertyBlock);
+                }
             }
             else
             {
@@ -96,7 +152,7 @@ namespace UnityEngine.XR.ARFoundation.Samples
             }
         }
 
-        void OnTrackedImagesChanged(ARTrackedImagesChangedEventArgs eventArgs)
+        void OnTrackedImagesChanged(ARTrackablesChangedEventArgs<ARTrackedImage> eventArgs)
         {
             foreach (var trackedImage in eventArgs.added)
             {

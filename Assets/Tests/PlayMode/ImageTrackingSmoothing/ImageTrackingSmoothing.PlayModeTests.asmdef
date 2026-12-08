@@ -1,0 +1,26 @@
+{
+    "name": "ImageTrackingSmoothing.PlayModeTests",
+    "rootNamespace": "ImageTrackingSmoothing.Tests",
+    "references": [
+        "ImageTrackingSmoothing",
+        "ByteDance.PICO.XR",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems",
+        "Unity.XR.CoreUtils",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}
