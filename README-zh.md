@@ -11,7 +11,7 @@ PICO Unity ARFoundation Samples 是一组示例项目，旨在帮助开发者基
 
 ## 编译和安装
 
-您可以构建Unity项目，并将示例的apk文件安装到您的PICO 4系列设备上进行体验。
+您可以构建Unity项目，并将示例的apk文件安装到您的PICO 4 Ultra设备及以上设备上进行体验。
 
 使用USB线将您的PICO设备连接到PC，然后打开命令行窗口，使用以下ADB命令将apk文件安装到设备上：
 

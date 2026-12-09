@@ -11,7 +11,7 @@ This branch is adapted to AR Foundation 6.5.1. Upstream samples: https://github.
 
 # Build and Installation
  
-You can build the Unity project and install the sample APK file on your PICO 4 series device for testing.
+You can build the Unity project and install the sample APK file on your PICO 4 Ultra and newer devices for testing.
 Use a USB cable to connect your PICO device to your PC, then open a command line window and use the following ADB command to install the APK file on the device:
 adb install "filepath\filename.apk"
 
