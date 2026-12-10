@@ -10,8 +10,11 @@ This branch is adapted to AR Foundation 6.5.1. Upstream samples: https://github.
 - Unity: 6000.5.11f1
 
 # Build and Installation
- 
-You can build the Unity project and install the sample APK file on your PICO 4 Ultra and newer devices for testing.
+
+Build the Unity project and install the sample APK on a PICO 4 Ultra or PICO Space Pro.
+
+Device support varies by scene. The [ImageTracking](Assets/Scenes/ImageTracking) scenes run only on **PICO Space Pro** and require PICO OS 6.2.0 or later. See the [PICO image tracking guide](https://developer.picoxr.com/document/pico-unity-pico-xr-guide/image-tracking/).
+
 Use a USB cable to connect your PICO device to your PC, then open a command line window and use the following ADB command to install the APK file on the device:
 adb install "filepath\filename.apk"
 

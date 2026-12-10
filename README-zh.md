@@ -11,7 +11,9 @@ PICO Unity ARFoundation Samples 是一组示例项目，旨在帮助开发者基
 
 ## 编译和安装
 
-您可以构建Unity项目，并将示例的apk文件安装到您的PICO 4 Ultra设备及以上设备上进行体验。
+构建 Unity 项目后，可将示例 APK 安装到 PICO 4 Ultra 或 PICO Space Pro 上。
+
+各场景支持的机型有所不同。[图像追踪（ImageTracking）](Assets/Scenes/ImageTracking) 场景仅支持 **PICO Space Pro**，并要求 PICO OS 6.2.0 或更高版本。详见 [PICO 图像追踪指南](https://developer-cn.picoxr.com/document/pico-unity-pico-xr-guide/image-tracking/)。
 
 使用USB线将您的PICO设备连接到PC，然后打开命令行窗口，使用以下ADB命令将apk文件安装到设备上：
 
