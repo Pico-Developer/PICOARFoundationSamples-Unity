@@ -1,0 +1,10 @@
+Library/
+Temp/
+Logs/
+Builds/
+.pico-cli/
+.trae/
+*.csproj
+*.slnx
+.vscode/
+*.apk

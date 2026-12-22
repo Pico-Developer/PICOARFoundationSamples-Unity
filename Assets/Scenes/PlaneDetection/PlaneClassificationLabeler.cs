@@ -8,7 +8,7 @@ namespace UnityEngine.XR.ARFoundation.Samples
 {
     /// <summary>
     /// Manages the label and plane material color for each recognized plane based on
-    /// the PlaneClassification enumeration defined in ARSubsystems.
+    /// the PlaneClassifications enumeration defined in ARSubsystems.
     /// </summary>
 
     [RequireComponent(typeof(ARPlane))]
@@ -42,7 +42,7 @@ namespace UnityEngine.XR.ARFoundation.Samples
         void UpdateLabel()
         {
             // Update text
-            m_TextMesh.text = m_ARPlane.classification.ToString();
+            m_TextMesh.text = m_ARPlane.classifications.ToString();
 
             // Update Pose
             m_TextObj.transform.position = m_ARPlane.center;
@@ -54,33 +54,34 @@ namespace UnityEngine.XR.ARFoundation.Samples
         {
             Color planeMatColor = Color.cyan;
 
-            switch (m_ARPlane.classification)
+            switch (m_ARPlane.classifications)
             {
-                case PlaneClassification.None:
+                case PlaneClassifications.None:
                     planeMatColor = Color.cyan;
                     break;
-                case PlaneClassification.Wall:
+                case PlaneClassifications.WallFace:
                     planeMatColor = Color.white;
                     break;
-                case PlaneClassification.Floor:
+                case PlaneClassifications.Floor:
                     planeMatColor = Color.green;
                     break;
-                case PlaneClassification.Ceiling:
+                case PlaneClassifications.Ceiling:
                     planeMatColor = Color.blue;
                     break;
-                case PlaneClassification.Table:
+                case PlaneClassifications.Table:
                     planeMatColor = Color.yellow;
                     break;
-                case PlaneClassification.Seat:
+                case PlaneClassifications.Couch:
+                case PlaneClassifications.Seat:
                     planeMatColor = Color.magenta;
                     break;
-                case PlaneClassification.Door:
+                case PlaneClassifications.DoorFrame:
                     planeMatColor = Color.red;
                     break;
-                case PlaneClassification.Window:
+                case PlaneClassifications.WindowFrame:
                     planeMatColor = Color.clear;
                     break;
-                case PlaneClassification.Other:
+                case PlaneClassifications.Other:
                     planeMatColor = Color.black;
                     break;
             }
